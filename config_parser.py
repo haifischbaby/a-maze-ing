@@ -16,6 +16,7 @@ class MazeConfig:
     exit: tuple[int, int]
     output_file: Path
     perfect: bool
+    seed: int | None
 
 
 _MANDATORY_KEYS = {
@@ -106,7 +107,7 @@ def load_config(path: str | Path) -> MazeConfig:
         raise ConfigError(
             "missing mandatory key(s): " + ", ".join(sorted(missing))
         )
-
+    
     width = _parse_int(raw["WIDTH"], "WIDTH")
     height = _parse_int(raw["HEIGHT"], "HEIGHT")
     if width <= 0:
@@ -117,6 +118,9 @@ def load_config(path: str | Path) -> MazeConfig:
     entry = _parse_coords(raw["ENTRY"], "ENTRY")
     exit_ = _parse_coords(raw["EXIT"], "EXIT")
 
+    seed = None
+    if "SEED" in raw:
+        seed = _parse_int(raw["SEED"], "SEED")
     for name, (x, y) in (("ENTRY", entry), ("EXIT", exit_)):
         if not (0 <= x < width):
             raise ConfigError(
@@ -145,4 +149,5 @@ def load_config(path: str | Path) -> MazeConfig:
         exit=exit_,
         output_file=output_file,
         perfect=perfect,
+        seed=seed,
     )
