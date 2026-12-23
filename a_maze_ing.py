@@ -4,10 +4,16 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-
+from typing import Callable
 from config_parser import ConfigError, load_config
 from mazegen.generator import MazeGenerator
+import render
 
+RED = "\033[31m"
+GREEN = "\033[32m"
+BLUE = "\033[34m"
+MAGENTA = "\033[36m"
+RESET = "\033[0m"
 
 def write_output(path: Path, generator: MazeGenerator) -> None:
     lines = [
@@ -15,12 +21,31 @@ def write_output(path: Path, generator: MazeGenerator) -> None:
         for row in generator.grid
     ]
     lines.append("")
-    lines.append(f"{generator.entry[0]},{generator.entry[1]}")
-    lines.append(f"{generator.exit[0]},{generator.exit[1]}")
-    lines.append(generator.solve())
-    print("test")
+    lines.append(f"{GREEN}{generator.entry[0]},{generator.entry[1]}{RESET}"
+                 f"         # entry  (x, y)")
+    lines.append(f"{RED}{generator.exit[0]},{generator.exit[1]}{RESET}"
+                 f"         # exit  (x, y)")
+    lines.append(f"{MAGENTA}{generator.solve()}{RESET}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print("test")
+
+def grid_to_hex(grid: list[list[int]]) -> list[str]:
+    return ["".join(f"{cell:X}" for cell in row) for row in grid]
+
+
+def make_generate(first: MazeGenerator) -> Callable[[], list[str]]:
+    pending: list[MazeGenerator] = [first]
+
+    def generate() -> list[str]:
+        if pending:
+            maze = pending.pop()
+        else:
+            maze = MazeGenerator(
+                first.width, first.height, first.entry,
+                first.exit, first.perfect,
+            )
+        return grid_to_hex(maze.grid)
+
+    return generate
 
 
 def main(argv: list[str]) -> int:
@@ -44,25 +69,11 @@ def main(argv: list[str]) -> int:
         seed=config.seed
     )
 
-    RED = "\033[31m"
-    GREEN = "\033[32m"
-    BLUE = "\033[34m"
-    RESET = "\033[0m"
 
-    for y, row in enumerate(generator.grid):
-        cells = []
-        for x, cell in enumerate(row):
-            text = f"{cell:X}"
-            if (x, y) == generator.entry:
-                text = f"{GREEN}{text}{RESET}"
-            if (x, y) == generator.exit:
-                text = f"{RED}{text}{RESET}"
-            elif (x, y) in generator.pattern_coords:
-                text = f"{BLUE}{text}{RESET}"
-            cells.append(text)
-        print(" ".join(cells))
     print(f"  pattern  : {sorted(generator.pattern_coords)}")
     try:
+        if not generator.pattern_coords:
+            raise OSError
         write_output(config.output_file, generator)
     except OSError as e:
         print(f"Error: cannot write {config.output_file}: {e}",
@@ -74,18 +85,8 @@ def main(argv: list[str]) -> int:
     print(f"  exit     : {config.exit}")
     print(f"  perfect  : {config.perfect}")
     print(f"  output   : {config.output_file}")
-    for y, row in enumerate(generator.grid):
-        cells = []
-        for x, cell in enumerate(row):
-            text = f"{cell:X}"
-            if (x, y) == generator.entry:
-                text = f"{GREEN}{text}{RESET}"
-            if (x, y) == generator.exit:
-                text = f"{RED}{text}{RESET}"
-            elif (x, y) in generator.pattern_coords:
-                text = f"{BLUE}{text}{RESET}"
-            cells.append(text)
-        print(" ".join(cells))
+
+    render.run_interactive(make_generate(generator), generator.entry, generator.exit)
     print(f"  pattern  : {sorted(generator.pattern_coords)}")
     return 0
 
@@ -94,3 +95,17 @@ def main(argv: list[str]) -> int:
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
+
+
+    # for y, row in enumerate(generator.grid):
+    #     cells = []
+    #     for x, cell in enumerate(row):
+    #         text = f"{cell:X}"
+    #         if (x, y) == generator.entry:
+    #             text = f"{GREEN}{text}{RESET}"
+    #         if (x, y) == generator.exit:
+    #             text = f"{RED}{text}{RESET}"
+    #         elif (x, y) in generator.pattern_coords:
+    #             text = f"{BLUE}{text}{RESET}"
+    #         cells.append(text)
+    #     print(" ".join(cells))

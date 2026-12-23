@@ -1,7 +1,7 @@
 from __future__ import annotations
+from collections import deque
 
 import random
-
 
 N, E, S, W = 1, 2, 4, 8
 ALL_WALLS = N | E | S | W
@@ -12,6 +12,10 @@ _MOVES: tuple[tuple[int, int, int, int], ...] = (
     (0, 1, S, N),
     (-1, 0, W, E),
 )
+
+_LETTERS = {N: "N", E: "E", S: "S", W: "W"}
+
+Cell = tuple[int, int]
 
 _42_PATTERN: tuple[str, ...] = (
     "X.X.XXX",
@@ -49,7 +53,7 @@ class MazeGenerator:
         self._pattern: set[tuple[int,int]] = set()
 
         self._place_pattern()
-        self._carve()
+        self._carve_path()
 
 
     @property
@@ -57,7 +61,30 @@ class MazeGenerator:
         return self._grid
 
     def solve(self) -> str:
-        return ""
+        previous: dict[Cell, tuple[Cell, str] | None] = {self.entry: None}
+        queue = deque([self.entry])
+        while queue:
+            x, y = queue.popleft()
+            if (x, y) == self.exit:
+                break
+            for dx, dy, bit, _ in _MOVES:
+                nxt = (x + dx, y + dy)
+                if self._grid[y][x] & bit or nxt in previous:
+                    continue
+                if not (0 <= nxt[0] < self.width
+                        and 0 <= nxt[1] < self.height):
+                    continue
+                previous[nxt] = ((x, y), _LETTERS[bit])
+                queue.append(nxt)
+        if self.exit not in previous:
+            return ""
+        letters: list[str] = []
+        step = previous[self.exit]
+        while step is not None:
+            cell, letter = step
+            letters.append(letter)
+            step = previous[cell]
+        return "".join(reversed(letters))
 
     @property
     def pattern_coords(self) -> set[tuple[int, int]]:
@@ -80,7 +107,7 @@ class MazeGenerator:
             return
         self._pattern = coords
 
-    def _carve(self) -> None:
+    def _carve_path(self) -> None:
         visited = set(self._pattern)
         visited.add(self.entry)
         stack = [self.entry]
